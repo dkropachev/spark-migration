@@ -1,0 +1,60 @@
+version: '3.9'
+services:
+  scylla1:
+    image: scylladb/scylla:2025.3.0
+    command: >
+      --smp 2 --memory 2G --overprovisioned 1
+      --cluster-name scylla-migration
+      --endpoint-snitch GossipingPropertyFileSnitch
+      --listen-address scylla1 --broadcast-address scylla1
+      --rpc-address 0.0.0.0 --broadcast-rpc-address scylla1
+      --seeds scylla1
+      --api-address 0.0.0.0
+    ports:
+      - "9042:9042"
+      - "10000:10000"
+    networks: [scylla-net]
+    volumes:
+      - .:/opt/work
+      - ./cassandra-rackdc.properties:/etc/scylla/cassandra-rackdc.properties:ro
+  scylla2:
+    image: scylladb/scylla:2025.3.0
+    command: >
+      --smp 2 --memory 2G --overprovisioned 1
+      --cluster-name scylla-migration
+      --endpoint-snitch GossipingPropertyFileSnitch
+      --listen-address scylla2 --broadcast-address scylla2
+      --rpc-address 0.0.0.0 --broadcast-rpc-address scylla2
+      --seeds scylla1
+      --api-address 0.0.0.0
+    networks: [scylla-net]
+    volumes:
+      - .:/opt/work
+      - ./cassandra-rackdc.properties:/etc/scylla/cassandra-rackdc.properties:ro
+    depends_on: [scylla1]
+  scylla3:
+    image: scylladb/scylla:2025.3.0
+    command: >
+      --smp 2 --memory 2G --overprovisioned 1
+      --cluster-name scylla-migration
+      --endpoint-snitch GossipingPropertyFileSnitch
+      --listen-address scylla3 --broadcast-address scylla3
+      --rpc-address 0.0.0.0 --broadcast-rpc-address scylla3
+      --seeds scylla1
+      --api-address 0.0.0.0
+    networks: [scylla-net]
+    volumes:
+      - .:/opt/work
+      - ./cassandra-rackdc.properties:/etc/scylla/cassandra-rackdc.properties:ro
+    depends_on: [scylla1]
+  spark:
+    image: apache/spark:3.5.7-scala2.12-java11-python3-ubuntu
+    user: root
+    networks: [scylla-net]
+    volumes:
+      - .:/opt/work
+    working_dir: /opt/work
+    entrypoint: ["/bin/bash", "-lc", "while true; do sleep 3600; done"]
+networks:
+  scylla-net:
+    name: scylla-net
